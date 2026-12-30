@@ -1,0 +1,16 @@
+node_modules
+dist
+.vercel
+.data
+.env*
+!.env.example
+android
+ml
+docs
+tests
+test-results
+playwright-report
+public/ort
+*.zip
+*.tsbuildinfo
+HANDOVER.md

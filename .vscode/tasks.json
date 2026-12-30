@@ -1,0 +1,17 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Search published mandi APIs",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"search",
+				"mandi api india",
+				"--parseable"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

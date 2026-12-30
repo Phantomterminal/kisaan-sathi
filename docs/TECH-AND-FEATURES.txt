@@ -1,0 +1,204 @@
+KISAAN SATHI — TECHNICAL STACK & FEATURE LIST
+(CodeX 3.0 · updated 12 Oct 2026)
+
+======================================================================
+1. LANGUAGES
+======================================================================
+- TypeScript      — the whole web app, Android app and Node server
+- Python          — training our own plant-disease AI model (ml/train.py)
+- REST / JSON     — Firestore REST calls (marketplace store, account profiles, admin audit log)
+- HTML / CSS      — app shell, Tailwind CSS styling
+- JavaScript      — build scripts, service worker (offline + notifications)
+
+======================================================================
+2. FRAMEWORKS, LIBRARIES & TOOLS
+======================================================================
+Frontend
+- React 19 + React DOM            — user interface
+- Vite 7                          — dev server and production build
+- Tailwind CSS 4 + PostCSS        — styling, dark/light themes
+- Framer Motion 12                — animations (seed-to-tree growth animation, call screen)
+- Recharts 3                      — charts (prices, weather, yield)
+- Leaflet 1.9 + OpenStreetMap     — maps: farms near you, farm/delivery pin picker, live delivery tracking
+- Lucide React                    — icons
+- india-state-district            — every Indian state and district
+- onnxruntime-web 1.29            — runs our own AI model inside the browser (offline)
+
+Mobile (Android)
+- Capacitor 8                     — packages the web app as an Android APK
+- @capacitor/local-notifications  — reminders on the phone
+- @capacitor-community/speech-recognition & text-to-speech — Hindi/English voice on Android
+- @capacitor/filesystem, @capacitor/share — save/share reports
+
+Backend
+- Node.js (native TypeScript)     — API server (server/), no framework, plain http
+- Firebase                        — login/sign-up (Firebase Auth: email/password + Google) and marketplace/account database (Firestore, default-deny rules; server-only access via service account)
+- Vercel                          — hosting (Build Output API + serverless function)
+- esbuild                         — bundles the server for Vercel
+
+AI / Machine learning
+- PyTorch + torchvision           — model training
+- Google Colab (free T4 GPU)      — where the model was trained
+- ONNX                            — model export format so it runs in the browser
+- OmniRoute                       — AI gateway that routes to many model providers
+
+Testing & quality
+- Playwright                      — 40 automated end-to-end tests (desktop + mobile)
+- TypeScript strict type-checking
+- npm audit                       — 0 known vulnerabilities
+
+======================================================================
+3. AI MODELS USED
+======================================================================
+A) OUR OWN MODEL (offline, in the browser) — first step of Crop Scan
+   - MobileNetV3-Large (ImageNet pretrained, frozen) + our trained classifier head
+   - Trained on ~95,000 photos from 10 datasets: PlantVillage + PlantDoc field photos + Indian crops
+     (rice incl. Paddy Doctor from Tamil Nadu, sugarcane, cotton, soybean incl. Maharashtra, mango) — 80 classes
+   - Held-out test: PlantVillage crops 97.3%, Indian field crops 92.8% (95.9% overall); field accuracy is lower.
+     Weak classes (e.g. soybean frogeye 47%) tell the farmer so on screen. Mango scores 100%, likely near-duplicate
+     photos across the split, so treat mango as unmeasured.
+   - 17 MB ONNX file, ~60 ms per photo, works without internet (cached by the service worker)
+   - Used only when confident (>=70%, or >=85% on auto-detect); otherwise hands over to cloud AI
+   - Not covered yet: wheat, groundnut, chilli, pulses (cloud AI handles these)
+   - Skipped on Data Saver / 2G connections so a farmer never pays for the 31 MB download by surprise
+
+A2) OUR OWN WEED-ID MODEL (offline) — first step of Weed ID mode
+   - Same method; 26 weeds from Maharashtra (MH Weed16) and rice fields, 22,773 photos, held-out test 91.1%
+   - Includes गाजर घास (Parthenium), मोथा (Cyperus), बथुआ, दूब, कनकौआ, सत्यानाशी, दूधी, पुनर्नवा, चौपतिया
+   - Herbicide advice matched to the farmer's crop and the weed type (broadleaf / grass / sedge)
+
+B) CLOUD AI (chat assistant, Sathi Call voice assistant, photo diagnosis, insights) — tried in order:
+   1. OmniRoute gateway (runs locally at localhost:20128), models in order:
+      - NVIDIA Nemotron 3 Super 120B (via OpenRouter, free)
+      - NVIDIA Nemotron 3.5 Lightning (via OpenRouter, free)
+      - "auto" (OmniRoute picks, e.g. Mistral)
+      - Vision (photos): Mistral Small, Google Gemma 4 (via OpenRouter)
+   2. OpenCode Zen models (fallback; needs OPENCODE_API_KEY)
+   3. Any OpenAI-compatible provider (e.g. Groq) — optional
+   4. Offline rules — the app never breaks without internet
+
+C) OTHER
+   - Pl@ntNet API — plant disease identification (optional fallback)
+   - Browser Web Speech API — voice input/output (Chrome/Edge)
+   - On-device colour screening — last fallback for photos
+
+======================================================================
+4. EXTERNAL APIs & DATA SOURCES
+======================================================================
+- Agmarknet via data.gov.in (Govt of India)  — live mandi prices by state/market
+- Official MSP (CCEA)                         — Kharif 2026-27, Rabi 2027-28 support prices
+- Open-Meteo (forecast + geocoding)           — weather, location search
+- MET Norway (api.met.no)                     — backup weather forecast
+- NASA POWER                                  — climate history (rainfall, temperature)
+- OpenStreetMap tiles + Nominatim             — maps, pincode/town/GPS to location
+- OSRM                                        — road routes for delivery tracking
+- Razorpay                                    — payments (orders, UPI/cards, signature verification)
+- Razorpay IFSC directory (ifsc.razorpay.com) — real bank branch lookup for seller KYC
+- Wikipedia REST API                          — default crop photos when a seller uploads none
+- MyMemory                                    — translation support
+- Firebase (Auth + Firestore)                 — accounts + marketplace/account database
+- Hugging Face                                — PlantVillage dataset download (training)
+
+Our own API (server/kisaansathi-api.ts, server/market-api.ts)
+- /api/status, /api/chat, /api/diagnose, /api/insight
+- /api/pay/order, /api/pay/verify, /api/pay/trial, /api/pay/market/order, /api/pay/market/verify
+- /api/market/... — listings, farmers, quote, orders, offers, sellers, handover, inspection, rating
+- /api/account/profile — Bazaar buyer profile linked to the Firebase account (ID token verified server-side)
+- /api/admin/... — admin console (Firebase ID token + ADMIN_EMAILS allow-list)
+
+======================================================================
+5. FEATURES — FARMER APP (Kisaan Sathi)
+======================================================================
+- Today dashboard: weather, alerts, this week's farm tasks, crop progress
+- Crop Scan: photo → disease / pest / weed / deficiency diagnosis with organic + chemical
+  treatment, doses per litre, spray calculator, scan history (own offline model + AI)
+- Fertiliser schedule ("kab khaad daalni"): what, how much (kg and bags) and on which day,
+  adjusted for soil nutrients; MRP-based cost
+- Crop Planner: crop calendar, "what to sow next" ranked by soil/water/profit,
+  search ANY crop (29 crops) and add it to the farm
+- Reminders & notifications (phone + browser)
+- Mandi prices: live Agmarknet prices vs MSP, best market
+- Yield forecast: expected quintals/acre and income
+- Irrigation planner: water balance by soil and weather
+- Micro-climate: rainfall, heat and frost risk
+- Government schemes matcher: eligibility check + documents checklist
+- Crop insurance analyser: compares PMFBY, RWBCIS and state schemes — premium, payout,
+  risks covered, claim speed, deadlines, best plan for you
+- Land unit converter (acre, hectare, bigha, guntha, etc.); app areas shown in acres
+- AI assistant chat (Hindi / Hinglish / English) that can take actions (add reminder, add crop) with undo
+- Sathi Call: hands-free voice "phone call" with the assistant
+- English and Hindi throughout, including Kisaan Bazaar; menus and labels also in Marathi, Gujarati,
+  Punjabi, Bengali, Telugu, Tamil and Kannada (screen text falls back to English there); 10 voice languages
+- Dark / light theme, works on phones (320 px+), installable PWA, works offline
+- Pro plan (₹49/month, ₹149/season, ₹399/year) via Razorpay; 7-day free trial; 5 free AI scans/day
+
+======================================================================
+6. FEATURES — SELLER (Farmer ⇄ Seller mode, "Seller Studio")
+======================================================================
+- One-tap Farmer ⇄ Seller switch with a seed-to-tree growing animation
+- KYC onboarding:
+  - Aadhaar number check (real Verhoeff checksum); OTP step is simulated (no UIDAI licence yet);
+    only last 4 digits stored
+  - Bank account: real IFSC lookup + name match; only masked account stored
+  - Land record / FPO letter upload
+  - Organic certificate (NPOP / PGS-India) shown to buyers
+- Exact farm location on a map (tap or drag pin, or GPS) — sets the 20 km delivery area
+- Listings: crop photo upload (or automatic real crop photo), stock, harvest date,
+  list price, quantity price slabs, lowest acceptable (floor) price, negotiable on/off, pause/resume
+- Mandi ±10% price band shown while pricing
+- Orders board: confirm, pack, hand over (handover photo), deliver, cancel
+- Deals: see and answer wholesale offers
+- Payouts: farmer gets 92% of order value; money held in escrow until delivery is confirmed
+- Insights: demand near you (top crops, buyers, average prices in 150 km)
+- Dashboard with sales, active listings, pending orders
+
+======================================================================
+7. FEATURES — HOUSEHOLD (RETAIL) BUYER (Kisaan Bazaar)
+======================================================================
+- Set delivery location by GPS, pincode or town search; exact delivery pin on a map at checkout
+- Sees only farms within 20 km (fresh produce, cheap delivery)
+- List or map view of nearby farms; search; filters (organic, farm pickup); sort (nearest,
+  cheapest, freshest); categories with live counts
+- Product page: farmer KYC badges, organic proof, harvest date, price slabs,
+  fair-price card (vs mandi / MSP)
+- Quick-commerce style ADD / + − buttons, floating basket bar
+- Checkout: home delivery or farm pickup, delivery slot, pay by UPI on delivery,
+  cash on delivery or prepaid (Razorpay)
+- Live order tracking on a map with rider, delivery OTP, pickup code
+- Escrow: payment held until goods are received; rate the farmer
+
+======================================================================
+8. FEATURES — WHOLESALE BUYER (10 quintal / 1,000 kg and above)
+======================================================================
+- Sees every verified farm across India that can supply 10 quintal+ (truck delivery)
+- Always gets the farmer's lowest slab price
+- Negotiation: make an offer; the system answers instantly (accepts within 3%, counters halfway,
+  final round accepts at/above floor) — never below the farmer's floor price; agreed price held 24 h
+- Truck delivery (₹700 + ₹20/km) or farm pickup
+- Inspection on arrival: pass → money released to farmer after 24 h; reject → refund
+- Handover photos from both sides as evidence
+- Institutional (mandi, hotel, processor, FPO) or individual wholesale buyer type
+
+======================================================================
+9. SECURITY (cyber-security checklist, details in docs/SECURITY.md)
+======================================================================
+- All secret keys server-only; only public keys in the browser
+- Firestore default-deny rules; Firebase service-account key only on server; browser never touches Firestore
+- Per-device buyer keys and seller keys (hashed) — no one can read others' orders
+- Signed Razorpay payment proof required for prepaid orders (no fake "paid" orders)
+- Server-side validation of every field; image-only uploads with size limits
+- Farmer's floor price hidden from buyers
+- Strict Content-Security-Policy, HSTS, X-Frame-Options, nosniff, Referrer/Permissions-Policy
+- Rate limits on AI, marketplace and payment calls; origin checks
+- Password rules (8+ chars, letters + numbers), Firebase Auth server-side throttling, bot honeypot, email confirmation required before entry
+- 0 npm vulnerabilities
+
+======================================================================
+10. HOW TO RUN
+======================================================================
+npm install
+npm run dev            -> farmer app at http://localhost:5180 (pinned in vite.config.ts)
+npm run build && npm run market   -> marketplace server at http://localhost:8790
+OmniRoute (AI): ~/.npm/_npx/44b85dff014d9ceb/node_modules/.bin/omniroute
+Tests: npx playwright test
+Deploy: npm run build:vercel (Vercel)
